@@ -92,8 +92,11 @@ def _key_hash(country, identifier):
 
 
 def _key_hashes(frame, identifier):
+    # Convert to plain lists first: reading pandas string columns element by element is slow.
+    countries = frame["country_code"].astype(object).tolist()
+    identifiers = frame[identifier].astype(object).tolist()
     return pd.Series(
-        [_key_hash(country, value) for country, value in zip(frame["country_code"], frame[identifier])],
+        [_key_hash(country, value) for country, value in zip(countries, identifiers)],
         index=frame.index,
     )
 
