@@ -39,6 +39,8 @@ def main():
     parser.add_argument('--sealed-manifest')
     parser.add_argument('--new-order-ledger')
     parser.add_argument('--config', help='Settings file (default: CA1_CONFIG_FILE, otherwise .env)')
+    parser.add_argument('--sequential', action='store_true',
+                        help='Train one member at a time (slower, uses less memory)')
     args = parser.parse_args()
     try:
         config_file = find_config_file(args.config)
@@ -53,7 +55,8 @@ def main():
         summary = execute_pipeline(connection, urls, args.batch_id, config['MLFLOW_TRACKING_URI'], sealed, new_keys,
                                    args.new_order_ledger,
                                    download_options={'max_bytes': config['CA1_DOWNLOAD_MAX_BYTES'],
-                                                     'timeout': config['CA1_DOWNLOAD_TIMEOUT_SECONDS']})
+                                                     'timeout': config['CA1_DOWNLOAD_TIMEOUT_SECONDS']},
+                                   parallel=not args.sequential)
     except ConfigError as exc:
         print(json.dumps({'status': 'failed', 'error_type': 'ConfigError', 'error': str(exc)}))
         return 2

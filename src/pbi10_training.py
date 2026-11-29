@@ -1,5 +1,14 @@
 """Adapters for the team's existing training functions."""
 
+# Han Qian's registered champion (fraud-detector version 1, run b6d4ce6c30a746a28a176f4b8841739f).
+# Settings are copied from that run and refitted as they are; nothing is searched again.
+# n_jobs only sets how many processor threads build the trees; the fitted forest is the same.
+HQ_CHAMPION = {'random_forest': {
+    'params': {'n_estimators': 55, 'max_depth': 19, 'min_samples_leaf': 15, 'min_samples_split': 160,
+               'max_features': 'sqrt', 'max_samples': 0.55, 'criterion': 'entropy', 'n_jobs': -1},
+    'weight': 0.6, 'threshold': 0.5109967277392646}}
+RUNS_PER_MEMBER = {'han_qian': 3, 'nithish': 3, 'ephraim': 2}
+
 
 def add_run_links(runs, tracking_uri, client):
     from urllib.parse import quote
@@ -47,7 +56,9 @@ def train_member(member, prepared, batch_id, tracking_uri, hq=None, nithish=None
     if member=='han_qian':
         if hq is None:
             from src.train_hq import train_selected_models as hq
-        results=hq(x_train,y_train,x_val,y_val,report,tracking_uri=tracking_uri,batch_name=batch_id)
+        results=list(hq(x_train,y_train,x_val,y_val,report,tracking_uri=tracking_uri,batch_name=batch_id))
+        results+=hq(x_train,y_train,x_val,y_val,report,tracking_uri=tracking_uri,batch_name=batch_id,
+                    configurations=HQ_CHAMPION)
     elif member=='nithish':
         if nithish is None:
             from src.train_nithish import train_nithish_models as nithish
@@ -60,7 +71,7 @@ def train_member(member, prepared, batch_id, tracking_uri, hq=None, nithish=None
     runs = [{'run_id':row.get('run_id'),'model_uri':row.get('model_uri'),
              'model_name':row.get('name',row.get('version',row.get('model')))} for row in results]
     if real_training:
-        if len(runs) != {'han_qian':2,'nithish':3,'ephraim':2}[member]:
+        if len(runs) != RUNS_PER_MEMBER[member]:
             raise ValueError('Unexpected number of model runs')
         import mlflow
         add_run_links(runs, tracking_uri, mlflow.MlflowClient(tracking_uri=tracking_uri))

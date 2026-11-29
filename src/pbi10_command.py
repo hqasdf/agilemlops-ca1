@@ -38,7 +38,7 @@ def store_new_keys(path, keys):
         if os.path.exists(temporary): os.unlink(temporary)
 
 
-def execute_pipeline(connection, urls, batch_id, tracking_uri, sealed_keys, old_new_keys, ledger_path, download_options=None):
+def execute_pipeline(connection, urls, batch_id, tracking_uri, sealed_keys, old_new_keys, ledger_path, download_options=None, parallel=False):
     current=set()
     def prepare():
         if not sealed_keys or old_new_keys.intersection(sealed_keys):
@@ -63,7 +63,7 @@ def execute_pipeline(connection, urls, batch_id, tracking_uri, sealed_keys, old_
     def read_updated():
         return prepare_retraining(read_tables(connection),sealed_keys,old_new_keys | current,current)
     try:
-        return run_batch(batch_id,tracking_uri,prepare,load,read_updated,train_member)
+        return run_batch(batch_id,tracking_uri,prepare,load,read_updated,train_member,parallel=parallel)
     finally:
         connection.close()
 
