@@ -129,7 +129,8 @@ def _log_run(name, version, model, preprocessor, y_val, probabilities, threshold
         with tempfile.TemporaryDirectory() as directory:
             model_path = Path(directory) / "model.joblib"
             prep_path = Path(directory) / "preprocessor.joblib"
-            joblib.dump(model, model_path)
+            # Compressed: a forest is about a quarter of the size, and upload time matters.
+            joblib.dump(model, model_path, compress=3)
             joblib.dump(preprocessor, prep_path)
             mlflow.log_artifact(str(model_path), "model")
             mlflow.log_artifact(str(prep_path), "model")

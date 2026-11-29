@@ -1,7 +1,10 @@
 # Fast retraining routine for PBI 10, written by KochuveettilTojiEphraimModels.ipynb.
 # Tuned settings below were found in that notebook. Rerun the notebook cell to rewrite this file.
+import tempfile
 import time
+from pathlib import Path
 
+import joblib
 import numpy as np
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestClassifier
@@ -79,13 +82,18 @@ def train_ephraim_models(x_train, y_train, x_val, y_val, tracking_uri=None, batc
                 mlflow.log_metrics({k: float(v) for k, v in metrics.items()})
                 mlflow.log_metric("fit_seconds", seconds)
                 run_id = run.info.run_id
-                # Match the team's existing MLflow serialization for our own models.
-                model_info = mlflow.sklearn.log_model(
-                    pipeline, artifact_path='model', serialization_format='cloudpickle',
-                    pip_requirements=[f'scikit-learn=={sklearn.__version__}',
-                                      f'pandas=={pd.__version__}', f'numpy=={np.__version__}',
-                                      f'mlflow=={mlflow.__version__}'])
-                model_uri = model_info.model_uri
+                # One compressed joblib file: the uncompressed MLflow model format took too
+                # long to upload for the pipeline's time limit. Load it with joblib.load.
+                with tempfile.TemporaryDirectory() as folder:
+                    path = Path(folder) / 'model.joblib'
+                    joblib.dump(pipeline, path, compress=3)
+                    mlflow.log_artifact(str(path), 'model')
+                mlflow.log_dict({'threshold': THRESHOLD, 'features': list(x_val.columns),
+                                 'requirements': [f'scikit-learn=={sklearn.__version__}',
+                                                  f'pandas=={pd.__version__}', f'numpy=={np.__version__}',
+                                                  f'joblib=={joblib.__version__}']},
+                                'model/inference.json')
+                model_uri = f'runs:/{run_id}/model/model.joblib'
         out.append({"name": name, "pipeline": pipeline,
                     "metrics": metrics, "fit_seconds": seconds, "run_id": run_id, "model_uri": model_uri})
     return out
