@@ -35,10 +35,24 @@ class TrainingAdapterTests(unittest.TestCase):
             result=train_member(name,prepared,'batch1','http://server',hq,nit,eph)
             self.assertTrue(result[0]['run_id'])
             self.assertTrue(result[0]['model_uri'])
-        self.assertEqual([x[0] for x in calls],['hq','nit','eph'])
-        self.assertEqual(calls[1][2]['prepared_data'],prepared)
-        self.assertEqual(calls[1][2]['current_batch_indices'],[1])
+        self.assertEqual([x[0] for x in calls],['hq','hq','nit','eph'])
+        self.assertEqual(calls[2][2]['prepared_data'],prepared)
+        self.assertEqual(calls[2][2]['current_batch_indices'],[1])
         self.assertEqual(calls[0][2]['batch_name'],'batch1')
+
+    def test_han_qian_champion_is_retrained_after_the_selected_models(self):
+        from src.pbi10_training import HQ_CHAMPION
+        from src.train_hq import model_candidates
+        calls=[]
+        def hq(*args,**kw):
+            calls.append(kw.get('configurations'))
+            return [{'run_id':str(len(calls)),'model_uri':'m'}]
+        prepared=('xtrain','ytrain','xval','yval','dates',{})
+        runs=train_member('han_qian',prepared,'batch1','http://server',hq,object(),object())
+        self.assertEqual(calls,[None,HQ_CHAMPION])
+        self.assertEqual(len(runs),2)
+        forest=model_candidates()['random_forest'].set_params(**HQ_CHAMPION['random_forest']['params'])
+        self.assertEqual((forest.n_estimators,forest.max_depth,forest.random_state),(55,19,42))
 
     def test_unknown_member_rejected(self):
         with self.assertRaises(ValueError): train_member('unknown',(), 'b','http://server',None,None,None)
